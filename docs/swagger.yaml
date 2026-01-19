@@ -1,0 +1,540 @@
+basePath: /api
+definitions:
+  domain.BandwidthEstimate:
+    properties:
+      address:
+        type: string
+      creatorID:
+        type: integer
+      status:
+        type: string
+      totalBandwidth:
+        type: number
+    type: object
+  domain.ConnectWifiPackages:
+    properties:
+      description:
+        type: string
+      deviceCounting:
+        type: integer
+      imageUrl:
+        type: string
+      loadType:
+        $ref: '#/definitions/domain.LoadType'
+      price:
+        type: number
+      shortDescription:
+        type: string
+      status:
+        type: string
+      title:
+        type: string
+    type: object
+  domain.LoadType:
+    enum:
+    - 1
+    - 2
+    - 3
+    type: integer
+    x-enum-varnames:
+    - LoadTypeLow
+    - LoadTypeMedium
+    - LoadTypeHigh
+  domain.User:
+    properties:
+      hashedPassword:
+        type: string
+      id:
+        type: integer
+      isDeleted:
+        type: boolean
+      isModerator:
+        type: boolean
+      login:
+        type: string
+    type: object
+  handler.ErrorResponse:
+    properties:
+      error:
+        example: Сообщение об ошибке
+        type: string
+    type: object
+  handler.EstimateListResponse:
+    properties:
+      createdAt:
+        type: string
+      creatorID:
+        type: integer
+      id:
+        type: integer
+      moderatorID:
+        format: int64
+        type: integer
+      status:
+        type: string
+    type: object
+  repository.AsyncResultInput:
+    properties:
+      estimate_id:
+        type: integer
+      processing_status:
+        type: string
+      total_bandwidth:
+        type: number
+    required:
+    - estimate_id
+    - processing_status
+    - total_bandwidth
+    type: object
+  repository.CreateUser:
+    properties:
+      login:
+        type: string
+      password:
+        type: string
+    type: object
+  repository.CreatorBandwidthAdded:
+    properties:
+      createdAt:
+        type: string
+      creatorID:
+        type: integer
+      status:
+        type: string
+    type: object
+host: localhost:8080
+info:
+  contact:
+    email: support@example.com
+    name: API Support
+  description: API для управления пакетами Wi-Fi роутера и расчета пропускной способности
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  termsOfService: http://swagger.io/terms/
+  title: Wi-Fi Router Bandwidth API
+  version: "1.0"
+paths:
+  /:
+    get:
+      consumes:
+      - application/json
+      description: Получение списка всех Wi-Fi пакетов с опциональным поиском по названию
+      parameters:
+      - description: Поиск по названию пакета
+        in: query
+        name: query
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.ConnectWifiPackages'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: Получить список всех пакетов
+      tags:
+      - packages
+  /async/result:
+    post:
+      consumes:
+      - application/json
+      description: Метод для внесения результатов расчета от асинхронного Django сервиса
+      parameters:
+      - description: Service Token
+        in: header
+        name: X-Service-Token
+        required: true
+        type: string
+      - description: Async Result
+        in: body
+        name: result
+        required: true
+        schema:
+          $ref: '#/definitions/repository.AsyncResultInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: Прием результата от асинхронного сервиса
+      tags:
+      - async
+  /edit/data/:
+    post:
+      consumes:
+      - application/json
+      description: Создание материала (только для модераторов)
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/repository.CreatorBandwidthAdded'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создание нового материала
+      tags:
+      - estimate
+  /estimate:
+    get:
+      consumes:
+      - application/json
+      description: Получение списка всех сетевых пакетов с возможностью фильтрации
+        по названию
+      parameters:
+      - description: Фильтр по названию материала
+        in: query
+        name: packageTitle
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              items:
+                $ref: '#/definitions/handler.EstimateListResponse'
+              type: array
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: Получение всех сетевых пакетов
+      tags:
+      - estimate
+  /estimate/{id}:
+    get:
+      consumes:
+      - application/json
+      description: Получение черновика сметы для конкретного пользователя
+      parameters:
+      - description: ID пользователя
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Получить смету пользователя
+      tags:
+      - estimate
+  /estimate/add/{package_id}:
+    post:
+      consumes:
+      - application/json
+      description: Добавление пакета в смету пользователя
+      parameters:
+      - description: ID пакета
+        in: path
+        name: package_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.BandwidthEstimate'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Добавить пакет в смету
+      tags:
+      - estimate
+  /package/{id}:
+    get:
+      consumes:
+      - application/json
+      description: Получение информации о конкретном Wi-Fi пакете по его ID
+      parameters:
+      - description: ID пакета
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.ConnectWifiPackages'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: Получить пакет по ID
+      tags:
+      - packages
+  /packages/{id}/image:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Загрузка изображения для Wi-Fi пакета
+      parameters:
+      - description: ID пакета
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Файл изображения
+        in: formData
+        name: image
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Загрузить изображение для пакета
+      tags:
+      - packages
+  /user/{id}:
+    get:
+      consumes:
+      - application/json
+      description: Получение информации о пользователе по ID
+      parameters:
+      - description: ID пользователя
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Получить информацию о пользователе
+      tags:
+      - users
+  /user/authenticate:
+    post:
+      consumes:
+      - application/json
+      description: Авторизация пользователя и получение JWT токена
+      parameters:
+      - description: Логин и пароль
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/repository.CreateUser'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: token, user_id, is_moderator, login
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: Авторизация пользователя с JWT
+      tags:
+      - users
+  /user/login:
+    post:
+      consumes:
+      - application/json
+      description: Авторизация пользователя (устаревший метод)
+      parameters:
+      - description: Логин и пароль
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/repository.CreateUser'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: Авторизация пользователя (старая версия)
+      tags:
+      - users
+  /user/logout:
+    post:
+      consumes:
+      - application/json
+      description: Выход пользователя из системы (добавление токена в blacklist)
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Выход пользователя
+      tags:
+      - users
+  /user/registrate:
+    post:
+      consumes:
+      - application/json
+      description: Создание нового пользователя в системе
+      parameters:
+      - description: Данные пользователя
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/repository.CreateUser'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: Регистрация пользователя
+      tags:
+      - users
+securityDefinitions:
+  BearerAuth:
+    description: 'Введите JWT токен в формате: Bearer {your_token}'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"
